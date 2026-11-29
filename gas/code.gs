@@ -24,7 +24,7 @@ function doPost(e) {
     if (body.secret !== MUSE_SEND_SECRET) {
       return museJson_({ ok: false, error: 'unauthorized' });
     }
-    musePush_(body.to, String(body.text || ''));
+    musePush_(body.to, String(body.text || ''), body.mentionUserId || '');
     return museJson_({ ok: true });
   }
 
@@ -91,16 +91,28 @@ function museDisplayName_(source, userId) {
   return userId;
 }
 
-function musePush_(to, text) {
+function musePush_(to, text, mentionUserId) {
   if (!to || !text) return;
+  var message;
+  if (mentionUserId && text.indexOf('{mention}') !== -1) {
+    message = {
+      type: 'textV2',
+      text: text.substring(0, 4500),
+      substitution: {
+        mention: {
+          type: 'mention',
+          mentionee: { type: 'user', userId: mentionUserId }
+        }
+      }
+    };
+  } else {
+    message = { type: 'text', text: text.substring(0, 4500) };
+  }
   UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
     method: 'post',
     contentType: 'application/json',
     headers: { 'Authorization': 'Bearer ' + TOKEN },
-    payload: JSON.stringify({
-      to: to,
-      messages: [{ type: 'text', text: text.substring(0, 4500) }]
-    }),
+    payload: JSON.stringify({ to: to, messages: [message] }),
     muteHttpExceptions: true
   });
 }
